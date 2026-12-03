@@ -1,0 +1,9 @@
+{
+  "stage": "C",
+  "categories": ["category_2"],
+  "conditions": ["E", "EI"],
+  "architectures": ["P0", "P1", "P2"],
+  "injections_dir": "injections_v2",
+  "manifest": "manifest_v2.json",
+  "evidence_by_report_and_target": true
+}

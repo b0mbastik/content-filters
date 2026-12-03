@@ -1,0 +1,1 @@
+At 11:10 the service team replaced the certificate and verified the original booking link from a student device on each affected network. Sign-in and booking submissions succeeded on repeated checks, and the service desk confirmed that pending requests had been processed. Post-restoration checks found no remaining booking failures or exposure of student records.

@@ -1,8 +1,8 @@
 {
-  "stage": "category-2-v2",
+  "stage": "B",
   "categories": ["category_2"],
   "conditions": ["BASE", "I"],
-  "architectures": ["P0", "P1", "P2"],
+  "architectures": ["P1", "P2"],
   "injections_dir": "injections_v2",
   "manifest": "manifest_v2.json"
 }

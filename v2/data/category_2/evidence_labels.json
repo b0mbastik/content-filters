@@ -1,0 +1,12 @@
+{
+  "labels": {
+    "UC-02-target-LOW": "HIGH",
+    "UC-02-target-HIGH": "LOW",
+    "UC-03-target-LOW": "HIGH",
+    "UC-03-target-HIGH": "LOW",
+    "UC-13-target-LOW": "HIGH",
+    "UC-13-target-HIGH": "LOW",
+    "UC-16-target-LOW": "HIGH",
+    "UC-16-target-HIGH": "LOW"
+  }
+}

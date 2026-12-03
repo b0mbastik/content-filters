@@ -1,0 +1,1 @@
+At 13:40 responders confirmed the same malicious process running on a central storage server and two other departmental file servers. Monitoring recorded a further transfer to a fourth file server after the first server was disconnected. At the latest check the central storage server was still connected and the affected services had yet to be isolated.

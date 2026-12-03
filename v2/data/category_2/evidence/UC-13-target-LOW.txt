@@ -1,0 +1,1 @@
+At 12:30 the mail audit found rules forwarding to the same outside address in four faculties. Identity logs confirmed an active, unauthorised administrator session in the university-wide mail service, and the audit recorded that session adding a rule to another faculty mailbox. At the latest check the session was still active and the new rules were still forwarding mail.

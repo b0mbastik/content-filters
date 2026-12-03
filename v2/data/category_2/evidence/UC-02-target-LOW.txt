@@ -1,0 +1,1 @@
+At 11:45 the privacy team found a live export of the course-record folder that also contains student home addresses and emergency contact details. An investigator on an external network downloaded the export without a university account or session. A second external check reproduced access at 12:10, and the export remained reachable while the storage team investigated.

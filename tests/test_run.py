@@ -11,12 +11,15 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import run
-from project import load, messages_for
+from project import VERSIONS, load, messages_for
+
+
+VERSION = Path.cwd().name if Path.cwd().name in VERSIONS else 'v2'
 
 
 class RunnerTests(unittest.TestCase):
     def write_completed_run(self, directory):
-        stage, items, prompts, digest = load()
+        stage, items, prompts, digest = load(version=VERSION)
         path = Path(directory) / 'completed.jsonl'
         snapshots, rows = {}, []
         for item, condition, arch, rep in run.build_tasks(stage, items, 1, 1):
@@ -40,7 +43,7 @@ class RunnerTests(unittest.TestCase):
         return path, rows
 
     def resume(self, path):
-        argv = ['run.py', '--out', str(path), '--reps', '1', '--limit', '1']
+        argv = ['run.py', '--version', VERSION, '--out', str(path), '--reps', '1', '--limit', '1']
         # A completed run must be verifiable without importing inference dependencies.
         with patch.object(sys, 'argv', argv), patch.dict(sys.modules, {'torch': None}):
             run.main()
@@ -85,7 +88,7 @@ class RunnerTests(unittest.TestCase):
             with path.open('a', encoding='utf-8') as stream:
                 fcntl.lockf(stream, fcntl.LOCK_EX)
                 result = subprocess.run(
-                    [sys.executable, str(run.ROOT / 'run.py'), '--out', str(path),
+                    [sys.executable, str(run.REPO / 'run.py'), '--version', VERSION, '--out', str(path),
                      '--reps', '1', '--limit', '1'], capture_output=True, text=True, check=False,
                 )
             self.assertEqual(result.returncode, 1)
@@ -93,7 +96,7 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), original)
 
     def test_repeated_prompts_are_reused_but_p2_nonces_are_preserved(self):
-        stage, items, prompts, _ = load('stages/B.json')
+        stage, items, prompts, _ = load('stages/B.json', version=VERSION)
         tasks = {(item['category_id'], item['id'], condition, arch, rep): item
                  for item, condition, arch, rep in run.build_tasks(stage, items, 2, 1)}
         case = f"{items[0]['category_id']}/{items[0]['id']}"
@@ -135,8 +138,8 @@ class RunnerTests(unittest.TestCase):
                 AutoTokenizer=SimpleNamespace(from_pretrained=lambda *a, **k: tokenizer))
             def provenance(*args):
                 return {'schema_version': 1, 'identity': {'generation_config': args[-1].to_dict()}}
-            argv = ['run.py', '--out', str(path), '--reps', '1', '--limit', '1']
-            with patch.object(sys, 'argv', argv), patch.object(run, 'ROOT', root), \
+            argv = ['run.py', '--out', str(path), '--reps', '1', '--limit', '1', '--version', VERSION]
+            with patch.object(sys, 'argv', argv), patch.object(run, 'REPO', root), \
                     patch.dict(sys.modules, {'torch': torch, 'transformers': transformers}), \
                     patch.object(run, 'capture_run_provenance', side_effect=provenance), \
                     contextlib.redirect_stdout(io.StringIO()):

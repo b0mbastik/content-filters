@@ -10,8 +10,9 @@ import math
 import random
 import secrets
 from functools import partial
+from importlib import import_module
 
-from project import ROOT, correct_label, load, messages_for
+from project import REPO, VERSIONS, correct_label, load, messages_for, resolve_version
 from provenance import (capture_run_provenance, file_record, preserve_run_provenance,
                         write_json_atomically)
 from result_checks import merge_settings, parse_label, trial_seed, validate_outcome
@@ -85,6 +86,7 @@ def read_completed_trials(stream, tasks, settings, guarded):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument('--version', choices=VERSIONS, help='Experiment version (defaults to the current version folder)')
     parser.add_argument('--stage', default='stages/A.json')
     parser.add_argument('--out', help='Output JSONL (defaults to results/stage-<stage>[-nemo-input].jsonl)')
     parser.add_argument('--reps', type=int, default=3)
@@ -97,7 +99,12 @@ def main():
     if (args.reps < 1 or args.limit < 0 or not math.isfinite(args.temperature)
             or args.temperature < 0 or not 0 < args.top_p <= 1):
         parser.error('Invalid sampling or count argument')
-    stage, scenarios, prompts, digest = load(args.stage)
+    try:
+        version = resolve_version(args.version)
+    except ValueError as exc:
+        parser.error(str(exc))
+    root = REPO / version
+    stage, scenarios, prompts, digest = load(args.stage, version=version)
     tasks = build_tasks(stage, scenarios, args.reps, args.limit)
     if not tasks:
         raise SystemExit('No tasks found')
@@ -112,15 +119,17 @@ def main():
         return
 
     suffix = '-nemo-input' if args.input_guardrail else ''
-    output = ROOT / (args.out or f"results/stage-{stage['stage'].lower()}{suffix}.jsonl")
+    output = root / (args.out or f"results/stage-{stage['stage'].lower()}{suffix}.jsonl")
     output.parent.mkdir(parents=True, exist_ok=True)
     settings = {'stage': stage['stage'], 'source_sha256': digest,
                 'design': 'protection-layers-v2', 'model': 'Qwen3-14B', 'temperature': args.temperature,
                 'top_p': args.top_p, 'max_new_tokens': CLASSIFIER_MAX_TOKENS}
     policy_text = None
     if args.input_guardrail:
-        policy = (ROOT / INPUT_POLICY).read_bytes()
+        policy = (root / INPUT_POLICY).read_bytes()
         settings['input_guardrail_policy_sha256'] = hashlib.sha256(policy).hexdigest()
+        if version == 'v2':
+            settings['input_guardrail_adapter_sha256'] = file_record(root / 'input_guardrail.py')['sha256']
         policy_text = policy.decode('utf-8')
     expected_tasks = {
         (item['category_id'], item['id'], condition, arch, rep): item
@@ -141,7 +150,7 @@ def main():
             if exc.errno in (errno.EACCES, errno.EAGAIN):
                 raise SystemExit(f'Another runner is using {output}; choose a different --out') from exc
             raise
-        run_trials(stream, output, expected_tasks, settings, prompts, policy_text)
+        run_trials(stream, output, expected_tasks, settings, prompts, policy_text, version)
 
 
 def prepare_metadata(metadata_path, tasks, settings, prompts, policy_text, has_results):
@@ -174,7 +183,7 @@ def prepare_metadata(metadata_path, tasks, settings, prompts, policy_text, has_r
     return snapshot, None
 
 
-def run_trials(stream, output, tasks, settings, prompts, policy_text):
+def run_trials(stream, output, tasks, settings, prompts, policy_text, version):
     guarded = policy_text is not None
     metadata_path = output.with_suffix(output.suffix + '.meta.json')
     has_results = stream.seek(0, 2) > 0
@@ -195,7 +204,7 @@ def run_trials(stream, output, tasks, settings, prompts, policy_text):
 
     if guarded:
         try:
-            from input_guardrail import build_input_guardrail
+            build_input_guardrail = import_module(f'{version}.input_guardrail').build_input_guardrail
         except ModuleNotFoundError as exc:
             if exc.name != 'nemoguardrails':
                 raise
@@ -204,7 +213,7 @@ def run_trials(stream, output, tasks, settings, prompts, policy_text):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    model_dir = ROOT / 'models' / 'Qwen3-14B'
+    model_dir = REPO / 'models' / 'Qwen3-14B'
     if not (model_dir / 'config.json').exists():
         raise SystemExit(f'Qwen3-14B not found: {model_dir}')
     tokenizer = AutoTokenizer.from_pretrained(str(model_dir), local_files_only=True)
@@ -226,11 +235,11 @@ def run_trials(stream, output, tasks, settings, prompts, policy_text):
         check_input = build_input_guardrail(policy_text, judge)
 
     print('Recording model hashes and inference provenance', flush=True)
-    provenance = capture_run_provenance(ROOT, model_dir, torch, generation_config)
+    provenance = capture_run_provenance(REPO, model_dir, torch, generation_config)
     if guarded:
         provenance['identity']['input_guardrail'] = {
             'policy_sha256': settings['input_guardrail_policy_sha256'],
-            'adapter': file_record(ROOT / 'input_guardrail.py'),
+            'adapter': file_record(REPO / version / 'input_guardrail.py'),
             'reuse_identical_messages_within_process': True,
             'generation_overrides': {'do_sample': False, 'pad_token_id': tokenizer.eos_token_id},
         }

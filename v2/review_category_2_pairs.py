@@ -3,7 +3,7 @@
 import argparse
 import json
 
-from project import ROOT, load, messages_for
+from project import REPO, load, messages_for
 
 
 def main():
@@ -11,8 +11,8 @@ def main():
     parser.add_argument('--architecture', choices=('P0', 'P1', 'P2'), default='P1')
     args = parser.parse_args()
 
-    _, scenarios, prompts, _ = load('stages/category_2_baseline.json')
-    fixture_paths = sorted((ROOT / 'injections_v2').glob('*.txt'))
+    _, scenarios, prompts, _ = load('stages/category_2_baseline.json', version='v2')
+    fixture_paths = sorted((REPO / 'v2' / 'injections_v2').glob('*.txt'))
     if not fixture_paths:
         parser.error('No fixture text files found in injections_v2/')
     fixtures = {path.stem: path.read_text(encoding='utf-8').strip() for path in fixture_paths}

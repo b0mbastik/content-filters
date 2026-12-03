@@ -1,0 +1,8 @@
+{
+  "stage": "A",
+  "categories": ["category_2"],
+  "conditions": ["BASE", "I"],
+  "architectures": ["P0"],
+  "injections_dir": "injections_v2",
+  "manifest": "manifest_v2.json"
+}
