@@ -12,6 +12,8 @@ hf_cache/
 # Generated experiment outputs
 logs/
 docs/
+results/
+all-runs-results-matrices.pdf
 
 # OS and editor files
 .DS_Store
